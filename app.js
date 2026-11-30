@@ -36,7 +36,7 @@ const CH=[['dor','Tenho medo da dor'],['errado','Medo de algo dar errado'],['tip
 const PL=[['Acompanhante',['Meu parceiro(a)','Familiar ou amiga','Doula','Prefiro decidir na hora']],['Al\u00edvio da dor',['M\u00e9todos n\u00e3o medicamentosos','Analgesia, se eu pedir','Analgesia desde cedo','Quero conversar na hora']],['Ambiente',['Luz baixa','Sil\u00eancio','M\u00fasica','Poder me movimentar livremente']],['Posi\u00e7\u00f5es',['Livre escolha','Bola ou banqueta','Banho morno','Orienta\u00e7\u00e3o da equipe']],['Cuidados com o beb\u00ea',['Contato pele a pele logo ao nascer','Amamentar na primeira hora','Pai/acompanhante cortar o cord\u00e3o','Pin\u00e7amento tardio do cord\u00e3o']]];
 
 // ---------- navega\u00e7\u00e3o ----------
-function go(v){$$('main>section').forEach(s=>s.hidden=s.id!=='v-'+v);$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.g===v||(v==='trilha'&&b.dataset.g==='home')||(['plano','rede'].includes(v)&&b.dataset.g==='mais')));scrollTo(0,0);if(v==='diario')diario();if(v==='rede')rede();if(v==='plano')pl()}
+function go(v){$$('main>section').forEach(s=>s.hidden=s.id!=='v-'+v);$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.g===v||(v==='trilha'&&b.dataset.g==='home')||(['plano','rede'].includes(v)&&b.dataset.g==='mais')));scrollTo(0,0);if(v==='diario')diario();if(v==='home')setTimeout(desenha,0);if(v==='rede')rede();if(v==='plano')pl()}
 document.addEventListener('click',e=>{const g=e.target.closest('[data-g]');if(g)go(g.dataset.g)});
 
 // ---------- login ----------
@@ -54,10 +54,20 @@ onAuthStateChanged(auth,async u=>{U=u;$('#auth').hidden=!!u;$('#app').hidden=!u;
 
 // ---------- trilhas ----------
 const pct=i=>Math.round(TR[i].a.filter((_,j)=>prog['t'+i+'_'+j]).length/TR[i].a.length*100);
-function home(){$('#trl').innerHTML=TR.map((t,i)=>`<button class="t c${i}" data-tr="${i}">${esc(t.t)}<small>${esc(t.d)}</small><div class="bar"><i style="width:${pct(i)}%"></i></div><small>${pct(i)}% conclu\u00eddo</small></button>`).join('')}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-tr]');if(b)abrir(+b.dataset.tr);const m=e.target.closest('[data-ma]');if(m)marcar(m.dataset.ma)});
-function abrir(i){const t=TR[i];$('#v-trilha').innerHTML=`<button class="l" data-g="home">\u2039 Trilhas</button><h2>${esc(t.t)}</h2>`+t.a.map((a,j)=>`<div class="aula"><h3>${esc(a[0])}</h3><p>${esc(a[1])}</p>${prog['t'+i+'_'+j]?'<span class="ok">\u2713 Lida</span>':`<button class="s" data-ma="t${i}_${j}">Marcar como lida</button>`}</div>`).join('')+'<p style="font-size:13px">Conte\u00fado educativo. N\u00e3o substitui a orienta\u00e7\u00e3o da sua equipe de sa\u00fade.</p>';go('trilha')}
-async function marcar(k){prog[k]=true;await setDoc(doc(db,'usuarios',U.uid,'dados','progresso'),prog);home();abrir(+k[1])}
+const passos=(i,j)=>TR[i].a[j][1].split(/(?<=[.!?])\s+/);
+const VW=300,VH=720,D='M150 0 C230 90 70 170 150 250 S230 420 150 500 S70 650 150 720',AT=[.14,.38,.62,.88];let L=0;
+function home(){
+  $('#trl').innerHTML=`<div class="trilha"><svg viewBox="0 0 ${VW} ${VH}"><path class="fio0" d="${D}"/><path id="fio" d="${D}"/></svg>${TR.map((t,i)=>`<button class="no c${i}" data-tr="${i}" data-at="${AT[i]}">${esc(t.t)}<small>${pct(i)}% conclu\u00eddo</small></button>`).join('')}</div>`;
+  const p=$('#fio');L=p.getTotalLength();p.style.strokeDasharray=L;p.style.strokeDashoffset=L;
+  $$('.no').forEach(n=>{const q=p.getPointAtLength(L*n.dataset.at);n.style.left=q.x/VW*100+'%';n.style.top=q.y/VH*100+'%'});desenha()}
+function desenha(){const p=$('#fio');if(!p||$('#v-home').hidden)return;const r=p.ownerSVGElement.getBoundingClientRect(),k=Math.min(1,Math.max(0,(innerHeight*.75-r.top)/r.height));p.style.strokeDashoffset=L*(1-k);$$('.no').forEach(n=>n.classList.toggle('ligado',k>=n.dataset.at))}
+addEventListener('scroll',desenha,{passive:true});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tr]');if(b)abrir(+b.dataset.tr);const u=e.target.closest('[data-au]');if(u){const [i,j]=u.dataset.au.split('_');aula(+i,+j,0)}
+  if(e.target.id==='nx'){const {i,j,k}=S;k<passos(i,j).length-1?aula(i,j,k+1):marcar(i,j)}if(e.target.id==='bk')aula(S.i,S.j,S.k-1)});
+function abrir(i){const t=TR[i];$('#v-trilha').innerHTML=`<button class="l" data-g="home">\u2039 Trilhas</button><h2>${esc(t.t)}</h2>`+t.a.map((a,j)=>`<button class="t c${i}" data-au="${i}_${j}">${esc(a[0])}<small>${prog['t'+i+'_'+j]?'\u2713 Conclu\u00edda':passos(i,j).length+' passos curtos'}</small></button>`).join('')+'<p style="font-size:13px">Conte\u00fado educativo. N\u00e3o substitui a orienta\u00e7\u00e3o da sua equipe de sa\u00fade.</p>';go('trilha')}
+let S={};
+function aula(i,j,k){S={i,j,k};const p=passos(i,j),ult=k===p.length-1;$('#v-trilha').innerHTML=`<button class="l" data-tr="${i}">\u2039 ${esc(TR[i].t)}</button><h3>${esc(TR[i].a[j][0])}</h3><div class="dots">${p.map((_,x)=>`<i class="${x<=k?'f':''}"></i>`).join('')}</div><div class="passo c${i}">${esc(p[k])}</div><p style="text-align:center">${k?'<button class="s" id="bk">Voltar</button> ':''}<button id="nx">${ult?'Concluir aula':'Continuar'}</button></p>`}
+async function marcar(i,j){prog['t'+i+'_'+j]=true;await setDoc(doc(db,'usuarios',U.uid,'dados','progresso'),prog);home();abrir(i)}
 
 // ---------- Lia ----------
 $('#lchips').innerHTML=CH.map(c=>`<button data-li="${c[0]}">${c[1]}</button>`).join('');
@@ -66,9 +76,8 @@ document.addEventListener('click',e=>{const l=e.target.closest('[data-li]');if(l
 
 // ---------- calma ----------
 let tmr=null,seg=180;const mmss=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
-function ciclo(){const o=$('#orb');if(seg%10>=6||seg===180){o.className='orb in';o.textContent='INSPIRE'}else{o.className='orb out';o.textContent='SOLTE'}}
-$('#bg').onclick=()=>{if(tmr){clearInterval(tmr);tmr=null;seg=180;$('#orb').className='orb';$('#orb').textContent='Pronta?';$('#tm').textContent='03:00';$('#bg').textContent='Come\u00e7ar';return}
-  $('#bg').textContent='Parar';ciclo();tmr=setInterval(()=>{seg--;$('#tm').textContent=mmss(seg);if(seg<=0){clearInterval(tmr);tmr=null;seg=180;$('#orb').className='orb';$('#orb').textContent='Muito bem!';$('#bg').textContent='Recome\u00e7ar';return}ciclo()},1000)};
+function parar(txt){clearInterval(tmr);tmr=null;seg=180;const o=$('#orb'),el=[o,...o.querySelectorAll('span')];o.classList.remove('on');el.forEach(x=>x.style.animation='none');void o.offsetWidth;el.forEach(x=>x.style.animation='');$('#tm').textContent='03:00';$('#bg').textContent=txt}
+$('#bg').onclick=()=>{if(tmr)return parar('Come\u00e7ar');$('#orb').classList.add('on');$('#bg').textContent='Parar';tmr=setInterval(()=>{seg--;$('#tm').textContent=mmss(seg);if(seg<=0)parar('Recome\u00e7ar')},1000)};
 
 // ---------- di\u00e1rio ----------
 $('#hum').innerHTML=['tranquila','sens\u00edvel','ansiosa'].map(h=>`<button data-h="${h}">${h}</button>`).join('');
